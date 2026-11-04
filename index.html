@@ -8,12 +8,13 @@
         :root {
             --primary: #0056b3; --secondary: #6c757d; --success: #28a745; --danger: #dc3545; --warning: #ffc107;
             --bg: #f4f7f6; --card-bg: #ffffff; --text: #333333;
-            --font-size: 12px; --logo-size: 150px;
+            --font-size: 12px; --logo-size: 60%;
             --spbu-name-size: 14px; --spbu-name-weight: bold;
             --spbu-code-size: 12px; --spbu-code-weight: normal;
             --spbu-addr-size: 12px; --spbu-addr-weight: normal;
             --footer-size: 10px; --footer-weight: normal;
             --pad-top: 10px; --pad-bottom: 15px; --logo-gap: 5px; --addr-gap: 0px;
+            --char-width: 32;
         }
         * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         body { background: var(--bg); margin: 0; padding: 0; color: var(--text); }
@@ -80,16 +81,19 @@
         .center { text-align: center; } .left { float: left; } .right { float: right; }
         .info { overflow: hidden; margin-bottom: 2px; display: flex; justify-content: space-between; }
         .divider { margin: 5px 0; border-top: 1px dashed black; color: transparent; height: 1px; }
+        #dividerAfterAddress { margin-top: var(--addr-gap); }
         .pre-line { white-space: pre-line; }
         
         table.details { width: 100%; border-collapse: collapse; }
         table.details td { vertical-align: top; padding: 1px 0; font-size: var(--font-size); }
         table.details td:first-child { width: 45%; }
         
-        #logoPreview { width: var(--logo-size); filter: grayscale(100%); object-fit: contain; margin-bottom: var(--logo-gap); display: none;}
+        #logoPreview2 { width: var(--logo-size); max-width: 100%; height: auto; filter: grayscale(100%); object-fit: contain; margin: 0 auto var(--logo-gap) auto; display: none;}
+        table.d2 td:first-child { width: auto; white-space: nowrap; padding-right: 0; }
+        #logoPreview { width: var(--logo-size); max-width: 100%; height: auto; filter: grayscale(100%); object-fit: contain; margin: 0 auto var(--logo-gap) auto; display: none;}
         #outSpbuName { font-size: var(--spbu-name-size); font-weight: var(--spbu-name-weight); }
         #outSpbuCode { font-size: var(--spbu-code-size); font-weight: var(--spbu-code-weight); }
-        #outSpbuAddress { font-size: var(--spbu-addr-size); font-weight: var(--spbu-addr-weight); margin-bottom: var(--addr-gap); }
+        #outSpbuAddress { font-size: var(--spbu-addr-size); font-weight: var(--spbu-addr-weight); margin-bottom: 0; }
         #outFooter { font-size: var(--footer-size); font-weight: var(--footer-weight); }
         
         @media print {
@@ -126,10 +130,20 @@
                 <div class="card" id="form-transaksi">
                     <div id="editAlert" class="alert d-none">UBAH MODE: Sedang Merevisi Transaksi</div>
                     
-                    <h2 class="section-title">Waktu & Transaksi</h2>
+                    <h2 class="section-title">Format Struk</h2>
+                    <div class="input-group">
+                        <select id="inFormat" onchange="updatePreview()">
+                            <option value="1">Format 1 - Standar (Polonia)</option>
+                            <option value="2">Format 2 - Subsidi (Sisingamangaraja)</option>
+                        </select>
+                    </div>
+                    <h2 class="section-title mt-4">Waktu & Transaksi</h2>
                     <div class="input-group">
                         <label>Waktu Transaksi</label>
-                        <input type="datetime-local" id="inWaktu" onchange="updatePreview()">
+                        <div class="row" style="align-items: center;">
+                            <input type="datetime-local" id="inWaktu" onchange="updatePreview()" style="flex:1;">
+                            <button type="button" class="btn btn-secondary" style="white-space:nowrap;" onclick="randomizeSeconds()" title="Acak detik agar waktu terlihat wajar (tidak selalu :00)">🎲 :<span id="secondsVal">00</span></button>
+                        </div>
                     </div>
                     <button class="btn btn-secondary w-100 mt-2" onclick="generateRandomID()" id="btnAcak">Acak Nomor Transaksi Baru</button>
 
@@ -150,19 +164,24 @@
                     </div>
                     <div class="input-group">
                         <label>Jenis BBM</label>
-                        <select id="inProduk" onchange="calculateVolume()">
+                        <select id="inProduk" onchange="calculateTotal()">
                             <option value="PERTALITE">Pertalite</option>
                             <option value="PERTAMAX">Pertamax</option>
                             <option value="PERTAMAX TURBO">Pertamax Turbo</option>
                         </select>
                     </div>
                     <div class="input-group">
-                        <label>Total Beli (Rp)</label>
-                        <input type="number" id="inTotal" placeholder="Contoh: 100000" oninput="calculateVolume()">
+                        <label>Volume (Liter)</label>
+                        <input type="number" id="inVolume" placeholder="Contoh: 5" step="0.01" oninput="calculateTotal()">
                     </div>
                     <div class="input-group">
-                        <label>Volume (Liter) - Otomatis</label>
-                        <input type="number" id="inVolume" readonly>
+                        <label>Total Beli (Rp) - Otomatis</label>
+                        <input type="number" id="inTotal" readonly>
+                    </div>
+
+                    <div class="input-group" id="cashGroup" style="display:none;">
+                        <label>Uang Tunai / CASH (Rp) - kosongkan = otomatis dibulatkan ke atas Rp 50.000</label>
+                        <input type="number" id="inCash" placeholder="Otomatis" oninput="updatePreview()">
                     </div>
 
                     <h2 class="section-title mt-4">Kendaraan</h2>
@@ -207,6 +226,7 @@
                             <label>Ukuran: <input type="number" id="stNameSize" min="5" value="14" oninput="updatePreview()"> px</label>
                             <label><input type="checkbox" id="stNameBold" onchange="updatePreview()"> Bold</label>
                         </div>
+                        <label class="mt-2"><input type="checkbox" id="setShowNameText" checked onchange="updatePreview()"> Tampilkan Nama SPBU sebagai teks (matikan jika logo sudah memuat tulisan nama/brand, agar tidak dobel)</label>
                     </div>
 
                     <div class="styling-box mt-3">
@@ -241,11 +261,12 @@
                         <label>Upload Logo</label>
                         <input type="file" id="uploadLogo" accept="image/*" onchange="handleLogoUpload(event)">
                     </div>
-                    <div class="slider-group"><label>Ukuran Logo (px): <span id="logoVal">150</span></label><input type="range" id="setLogo" min="30" max="384" value="150" oninput="updatePreview()"></div>
-                    <div class="slider-group"><label>Jarak Bawah Alamat (px/baris): <span id="addrGapVal">0</span></label><input type="range" id="setAddrGap" min="0" max="50" value="0" oninput="updatePreview()"></div>
+                    <div class="slider-group"><label>Ukuran Logo (% lebar kertas): <span id="logoVal">60</span>%</label><input type="range" id="setLogo" min="10" max="100" value="60" oninput="updatePreview()"></div>
+                    <div class="slider-group"><label>Jarak Alamat ke Garis Batas (baris kosong): <span id="addrGapVal">0</span></label><input type="range" id="setAddrGap" min="0" max="5" value="0" step="1" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Jarak Atas Kertas (px): <span id="padTopVal">10</span></label><input type="range" id="setPadTop" min="0" max="100" value="10" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Jarak Bawah Kertas (px): <span id="padBottomVal">15</span></label><input type="range" id="setPadBottom" min="0" max="200" value="15" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Jarak Logo ke Nama (px): <span id="logoGapVal">5</span></label><input type="range" id="setLogoGap" min="0" max="50" value="5" oninput="updatePreview()"></div>
+                    <div class="slider-group"><label>Lebar Kolom Kertas (karakter, untuk perataan kanan seperti No. Trans): <span id="charWidthVal">32</span></label><input type="range" id="setCharWidth" min="24" max="48" value="32" step="1" oninput="updatePreview()"></div>
 
                     <h2 class="section-title mt-4">Manajemen Umum</h2>
                     <label>Ukuran Font Detail Struk (Basic): <span id="fontVal">12</span>px</label>
@@ -256,6 +277,18 @@
                         <button class="btn btn-secondary ml-2" onclick="addOperator()">Tambah</button>
                     </div>
                     <ul id="operatorList" class="list-group mb-4"></ul>
+
+                    <h2 class="section-title">Identitas SPBU - Format 2</h2>
+                    <div class="input-group"><label>Nama SPBU</label><input type="text" id="setF2Name" value="SPBU SISINGAMANGARAJA 45" oninput="updatePreview()"></div>
+                    <div class="input-group"><label>Kode SPBU</label><input type="text" id="setF2Code" value="14202126" oninput="updatePreview()"></div>
+                    <div class="input-group"><label>Alamat & Telp (boleh 2 baris)</label><textarea id="setF2Addr" rows="2" oninput="updatePreview()">JL. SISINGAMANGARAJA NO.45
+Telp. 061-7366817</textarea></div>
+                    <label>Harga Non Subsidi per Liter (Rp) - Format 2 (isi sama dengan harga jual jika tidak bersubsidi)</label>
+                    <div class="row mb-4">
+                        <div class="col"><label>Pertalite</label><input type="number" id="nsPertalite" value="15892" oninput="updatePreview()"></div>
+                        <div class="col"><label>Pertamax</label><input type="number" id="nsPertamax" value="12600" oninput="updatePreview()"></div>
+                        <div class="col"><label>Turbo</label><input type="number" id="nsTurbo" value="14400" oninput="updatePreview()"></div>
+                    </div>
 
                     <h2 class="section-title">Harga BBM (Rp)</h2>
                     <div class="row mb-4">
@@ -273,6 +306,52 @@
         <div class="right-panel">
             <div class="preview-container">
                 <h3 class="text-center mb-3">Live Preview (Struk Thermal)</h3>
+                <div id="receipt2" class="receipt-58mm" style="display:none;">
+                    <div class="header center">
+                        <img id="logoPreview2" src="" alt="Logo">
+                        <div id="f2Code"></div>
+                        <div id="f2Name"></div>
+                        <div id="f2Addr" class="pre-line"></div>
+                    </div>
+                    <div class="divider" id="f2DividerAddr">--------------------------------</div>
+                    <div class="info"><span>Shift: <span id="f2Shift"></span></span><span>No. Trans: <span id="f2Trans"></span></span></div>
+                    <div class="info" style="display:block">Waktu: <span id="f2Waktu"></span></div>
+                    <div class="divider">--------------------------------</div>
+                    <table class="details d2">
+                        <tr><td>Pulau/Pompa</td><td>: <span id="f2Pompa"></span></td></tr>
+                        <tr><td>Operator</td><td>: <span id="f2Operator"></span></td></tr>
+                        <tr><td>Jenis BBM</td><td>: <span id="f2Produk"></span></td></tr>
+                        <tr><td>Volume</td><td>: <span id="f2Volume"></span> liter</td></tr>
+                    </table>
+                    <div class="divider">--------------------------------</div>
+                    <div id="f2Subs1">
+                        <div>Informasi Harga BBM (Rp/Liter)</div>
+                        <table class="details d2">
+                            <tr><td>Harga Non Subsidi</td><td>: <span id="f2NonSub"></span></td></tr>
+                            <tr><td>Subsidi Pemerintah</td><td>: <span id="f2SubL"></span></td></tr>
+                            <tr><td>Harga Jual</td><td>: <span id="f2Jual"></span></td></tr>
+                        </table>
+                        <div class="divider">--------------------------------</div>
+                    </div>
+                    <div>Total Penjualan (Rp)</div>
+                    <table class="details d2">
+                        <tr id="f2RowTanpa"><td>Tanpa Subsidi</td><td>: <span id="f2Tanpa"></span></td></tr>
+                        <tr id="f2RowSub"><td>Subsidi Pemerintah</td><td>: <span id="f2Sub"></span></td></tr>
+                        <tr><td>Dibayar Konsumen</td><td>: <span id="f2Dibayar"></span></td></tr>
+                    </table>
+                    <div class="divider">--------------------------------</div>
+                    <div class="info"><span>CASH</span></div>
+                    <div class="info" style="justify-content:flex-end"><span id="f2Cash"></span></div>
+                    <div class="info"><span>CHANGE</span></div>
+                    <div class="info" style="justify-content:flex-end"><span id="f2Change"></span></div>
+                    <div class="divider">--------------------------------</div>
+                    <table class="details d2">
+                        <tr><td>No. Plat</td><td>: <span id="f2Plat"></span></td></tr>
+                        <tr><td>Odometer</td><td>: <span id="f2Odo"></span></td></tr>
+                    </table>
+                    <div class="divider">--------------------------------</div>
+                    <div class="footer center pre-line" id="f2Footer"></div>
+                </div>
                 <div id="receipt" class="receipt-58mm">
                     <div class="header center">
                         <img id="logoPreview" src="" alt="Logo">
@@ -280,7 +359,7 @@
                         <div id="outSpbuCode">11.201.106</div>
                         <div id="outSpbuAddress" class="pre-line">JL. Imam Bonjol, Medan Polonia\nTlp. 0614156892</div>
                     </div>
-                    <div class="divider">--------------------------------</div>
+                    <div class="divider" id="dividerAfterAddress">--------------------------------</div>
                     <div class="info">
                         <span>Shift: <span id="outShift">2</span></span>
                         <span>No. Trans: <span id="outTrans">---</span></span>
@@ -325,6 +404,7 @@ let operatorList = [];
 let bbmPrices = { "PERTALITE": 10000, "PERTAMAX": 12600, "PERTAMAX TURBO": 14400 };
 let currentShift = 2;
 let currentPompa = 12;
+let currentSeconds = 0;
 let base64Logo = "";
 let editModeTransId = null;
 
@@ -338,6 +418,13 @@ function setDefaultTime() {
     const now = new Date();
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     document.getElementById('inWaktu').value = now.toISOString().slice(0,16);
+    randomizeSeconds();
+}
+
+function randomizeSeconds() {
+    currentSeconds = Math.floor(Math.random() * 60);
+    document.getElementById('secondsVal').innerText = String(currentSeconds).padStart(2, '0');
+    updatePreview();
 }
 
 function formatWaktuStruk(waktuInput) {
@@ -348,7 +435,8 @@ function formatWaktuStruk(waktuInput) {
     const yyyy = d.getFullYear();
     const hh = String(d.getHours()).padStart(2, '0');
     const min = String(d.getMinutes()).padStart(2, '0');
-    return `${dd}/${mm}/${yyyy} ${hh}:${min}:00`;
+    const ss = String(currentSeconds).padStart(2, '0');
+    return `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}`;
 }
 
 function switchTab(tabId, btn) {
@@ -392,11 +480,23 @@ function fetchInitialData() {
             document.getElementById('setFooterText').value = getVal(s.footerText, 'ANDA MENDAPAT SUBSIDI DARI PEMERINTAH.\nGUNAKAN SECARA BIJAK.');
             
             document.getElementById('setFont').value = getVal(s.fontSize, '12');
-            document.getElementById('setLogo').value = getVal(s.logoSize, '150');
+
+            // Migrasi otomatis: nilai logoSize lama disimpan dalam px (bisa >100), sekarang pakai persen (10-100)
+            let logoSizeRaw = parseInt(getVal(s.logoSize, '60')) || 60;
+            if (logoSizeRaw > 100) logoSizeRaw = 60;
+            document.getElementById('setLogo').value = logoSizeRaw;
+
             document.getElementById('setPadTop').value = getVal(s.space_padTop, '10');
             document.getElementById('setPadBottom').value = getVal(s.space_padBottom, '15');
             document.getElementById('setLogoGap').value = getVal(s.space_logoGap, '5');
-            document.getElementById('setAddrGap').value = getVal(s.space_addrGap, '0');
+
+            // Migrasi otomatis: nilai addrGap lama bisa sampai 50 (px), sekarang pakai jumlah baris kosong (0-5)
+            let addrGapRaw = parseInt(getVal(s.space_addrGap, '0')) || 0;
+            if (addrGapRaw > 5) addrGapRaw = 1;
+            document.getElementById('setAddrGap').value = addrGapRaw;
+
+            document.getElementById('setCharWidth').value = getVal(s.charWidth, '32');
+            document.getElementById('setShowNameText').checked = getBool(s.showNameText, true);
 
             document.getElementById('stNameSize').value = getVal(s.style_nameSize, '14');
             document.getElementById('stNameBold').checked = getBool(s.style_nameBold, true);
@@ -419,6 +519,7 @@ function fetchInitialData() {
 
             if (s.prices) {
                 bbmPrices = JSON.parse(s.prices);
+                if (bbmPrices.__f2) { applyF2Settings(bbmPrices.__f2); delete bbmPrices.__f2; }
                 document.getElementById('pricePertalite').value = bbmPrices["PERTALITE"];
                 document.getElementById('pricePertamax').value = bbmPrices["PERTAMAX"];
                 document.getElementById('priceTurbo').value = bbmPrices["PERTAMAX TURBO"];
@@ -455,12 +556,14 @@ function editTransaction(noTrans) {
     try {
         const p = row[0].split(/[\s/:]/);
         document.getElementById('inWaktu').value = `${p[2]}-${p[1]}-${p[0]}T${p[3]}:${p[4]}`;
+        currentSeconds = parseInt(p[5]) || 0;
+        document.getElementById('secondsVal').innerText = String(currentSeconds).padStart(2, '0');
     } catch(e){}
     document.getElementById('outTrans').innerText = row[1];
     setShift(row[2]); setPompa(row[3]); document.getElementById('inProduk').value = row[4];
-    document.getElementById('inTotal').value = row[7]; document.getElementById('inOperator').value = row[8];
+    document.getElementById('inVolume').value = row[6]; document.getElementById('inOperator').value = row[8];
     document.getElementById('inPlat').value = row[9]; document.getElementById('inOdo').value = row[10];
-    calculateVolume();
+    calculateTotal();
     document.getElementById('editAlert').classList.remove('d-none');
     document.getElementById('btnBatalEdit').classList.remove('d-none');
     document.getElementById('btnAcak').disabled = true;
@@ -477,7 +580,7 @@ function cancelEdit() {
     document.getElementById('btnProses').innerText = "🖨️ Cetak & Simpan";
     document.getElementById('btnProses').classList.replace('btn-warning', 'btn-primary');
     document.getElementById('inTotal').value = '';
-    document.getElementById('inVolume').value = ''; // FIX BUGS VOLUME MENGGANTUNG
+    document.getElementById('inVolume').value = ''; document.getElementById('inCash').value = ''; // FIX BUGS VOLUME MENGGANTUNG
     setDefaultTime(); generateRandomID();
 }
 
@@ -518,16 +621,16 @@ function updatePrices() {
     bbmPrices["PERTALITE"] = parseFloat(document.getElementById('pricePertalite').value) || 0;
     bbmPrices["PERTAMAX"] = parseFloat(document.getElementById('pricePertamax').value) || 0;
     bbmPrices["PERTAMAX TURBO"] = parseFloat(document.getElementById('priceTurbo').value) || 0;
-    calculateVolume();
+    calculateTotal();
 }
 
-function calculateVolume() {
+function calculateTotal() {
     const produk = document.getElementById('inProduk').value;
-    const total = parseFloat(document.getElementById('inTotal').value) || 0;
-    if(total > 0 && bbmPrices[produk] > 0) {
-        document.getElementById('inVolume').value = (total / bbmPrices[produk]).toFixed(2);
+    const volume = parseFloat(document.getElementById('inVolume').value) || 0;
+    if(volume > 0 && bbmPrices[produk] > 0) {
+        document.getElementById('inTotal').value = Math.round(volume * bbmPrices[produk]);
     } else {
-        document.getElementById('inVolume').value = "";
+        document.getElementById('inTotal').value = "";
     }
     updatePreview();
 }
@@ -559,13 +662,16 @@ function updatePreview() {
     document.getElementById('padBottomVal').innerText = document.getElementById('setPadBottom').value;
     document.getElementById('logoGapVal').innerText = document.getElementById('setLogoGap').value;
     document.getElementById('addrGapVal').innerText = document.getElementById('setAddrGap').value;
+    document.getElementById('charWidthVal').innerText = document.getElementById('setCharWidth').value;
     
     root.style.setProperty('--font-size', document.getElementById('setFont').value + 'px');
-    root.style.setProperty('--logo-size', document.getElementById('setLogo').value + 'px');
+    root.style.setProperty('--logo-size', document.getElementById('setLogo').value + '%');
     root.style.setProperty('--pad-top', document.getElementById('setPadTop').value + 'px');
     root.style.setProperty('--pad-bottom', document.getElementById('setPadBottom').value + 'px');
     root.style.setProperty('--logo-gap', document.getElementById('setLogoGap').value + 'px');
-    root.style.setProperty('--addr-gap', document.getElementById('setAddrGap').value + 'px');
+    // 1 baris kosong pada thermal receipt kira-kira setara 1 baris teks (font-size * line-height)
+    const lineHeightPx = Math.round(parseInt(document.getElementById('setFont').value || 12) * 1.2);
+    root.style.setProperty('--addr-gap', (parseInt(document.getElementById('setAddrGap').value || 0) * lineHeightPx) + 'px');
 
     root.style.setProperty('--spbu-name-size', Math.max(5, document.getElementById('stNameSize').value) + 'px');
     root.style.setProperty('--spbu-name-weight', document.getElementById('stNameBold').checked ? 'bold' : 'normal');
@@ -576,9 +682,12 @@ function updatePreview() {
     root.style.setProperty('--footer-size', Math.max(5, document.getElementById('stFooterSize').value) + 'px');
     root.style.setProperty('--footer-weight', document.getElementById('stFooterBold').checked ? 'bold' : 'normal');
 
-    document.getElementById('outSpbuName').innerText = document.getElementById('setSpbuName').value;
+    const showNameText = document.getElementById('setShowNameText').checked;
+    const outSpbuNameEl = document.getElementById('outSpbuName');
+    outSpbuNameEl.innerText = document.getElementById('setSpbuName').value;
+    outSpbuNameEl.style.display = showNameText ? '' : 'none';
     document.getElementById('outSpbuCode').innerText = document.getElementById('setSpbuCode').value;
-    document.getElementById('outSpbuAddress').innerText = document.getElementById('setSpbuAddress').value;
+    document.getElementById('outSpbuAddress').innerText = document.getElementById('setSpbuAddress').value.replace(/\s+$/, '');
     document.getElementById('outFooter').innerText = document.getElementById('setFooterText').value;
     
     document.getElementById('outWaktu').innerText = formatWaktuStruk(document.getElementById('inWaktu').value);
@@ -598,6 +707,99 @@ function updatePreview() {
     document.getElementById('outOperator').innerText = selOp.options.length ? selOp.value : "---";
     document.getElementById('outPlat').innerText = document.getElementById('inPlat').value.toUpperCase();
     document.getElementById('outOdo').innerText = document.getElementById('inOdo').value;
+    renderFormat2Preview();
+}
+
+// ================= FORMAT 2 (Struk Subsidi) =================
+const fmtEN = n => new Intl.NumberFormat('en-US').format(n || 0);
+const NS_IDS = { "PERTALITE": "nsPertalite", "PERTAMAX": "nsPertamax", "PERTAMAX TURBO": "nsTurbo" };
+
+// Cara hitung (sesuai struk asli): Tanpa Subsidi = Volume x Harga Non Subsidi; Dibayar Konsumen = Volume x Harga Jual;
+// Subsidi = Tanpa Subsidi - Dibayar; CHANGE = Dibayar - CASH (negatif jika ada kembalian, seperti struk asli).
+function computeF2() {
+    const produk = document.getElementById('inProduk').value;
+    const vol = parseFloat(document.getElementById('inVolume').value) || 0;
+    const jual = bbmPrices[produk] || 0;
+    let nonSub = parseFloat(document.getElementById(NS_IDS[produk]).value) || jual;
+    if (nonSub < jual) nonSub = jual;
+    const dibayar = Math.round(vol * jual);
+    const tanpa = Math.round(vol * nonSub);
+    const subsidi = tanpa - dibayar;
+    const cashRaw = document.getElementById('inCash').value;
+    const cash = cashRaw !== '' ? parseFloat(cashRaw) : (dibayar > 0 ? Math.ceil(dibayar / 50000) * 50000 : 0);
+    return { produk, vol, jual, nonSub, subL: nonSub - jual, dibayar, tanpa, subsidi, cash, change: dibayar - cash, hasSub: nonSub > jual };
+}
+function f2Footer(c) {
+    return c.hasSub ? `Anda mendapat subsidi dari Pemerintah sebesar Rp ${fmtEN(c.subsidi)} (Perhitungan Subsidi Unaudited atau Estimasi). Gunakan BBM Subsidi secara bijak.` : '';
+}
+function collectF2Settings() {
+    const g = id => document.getElementById(id);
+    return { format: g('inFormat').value, name: g('setF2Name').value, code: g('setF2Code').value, addr: g('setF2Addr').value,
+             ns: { PERTALITE: g('nsPertalite').value, PERTAMAX: g('nsPertamax').value, TURBO: g('nsTurbo').value } };
+}
+function applyF2Settings(f) {
+    const g = id => document.getElementById(id);
+    if (f.format) g('inFormat').value = f.format;
+    if (f.name !== undefined) g('setF2Name').value = f.name;
+    if (f.code !== undefined) g('setF2Code').value = f.code;
+    if (f.addr !== undefined) g('setF2Addr').value = f.addr;
+    if (f.ns) { g('nsPertalite').value = f.ns.PERTALITE; g('nsPertamax').value = f.ns.PERTAMAX; g('nsTurbo').value = f.ns.TURBO; }
+}
+function renderFormat2Preview() {
+    const isF2 = document.getElementById('inFormat').value === '2';
+    document.getElementById('receipt').style.display = isF2 ? 'none' : '';
+    document.getElementById('receipt2').style.display = isF2 ? '' : 'none';
+    document.getElementById('cashGroup').style.display = isF2 ? '' : 'none';
+    if (!isF2) return;
+    const c = computeF2(), g = id => document.getElementById(id);
+    const l1 = g('logoPreview'), l2 = g('logoPreview2'); l2.src = l1.src; l2.style.display = l1.style.display;
+    g('f2Code').innerText = g('setF2Code').value; g('f2Name').innerText = g('setF2Name').value;
+    g('f2Addr').innerText = g('setF2Addr').value.replace(/\s+$/, '');
+    g('f2Name').style.cssText = 'font-size:var(--spbu-name-size);font-weight:var(--spbu-name-weight)';
+    g('f2Code').style.cssText = 'font-size:var(--spbu-code-size);font-weight:var(--spbu-code-weight)';
+    g('f2Addr').style.cssText = 'font-size:var(--spbu-addr-size);font-weight:var(--spbu-addr-weight)';
+    g('f2Name').style.display = g('setShowNameText').checked ? '' : 'none';
+    g('f2DividerAddr').style.marginTop = getComputedStyle(document.documentElement).getPropertyValue('--addr-gap');
+    g('f2Shift').innerText = currentShift; g('f2Trans').innerText = g('outTrans').innerText; g('f2Waktu').innerText = g('outWaktu').innerText;
+    g('f2Pompa').innerText = currentPompa;
+    const sel = g('inOperator'); g('f2Operator').innerText = sel.options.length ? sel.value : '---';
+    g('f2Produk').innerText = c.produk; g('f2Volume').innerText = c.vol.toFixed(2);
+    g('f2Subs1').style.display = c.hasSub ? '' : 'none';
+    g('f2RowTanpa').style.display = c.hasSub ? '' : 'none'; g('f2RowSub').style.display = c.hasSub ? '' : 'none';
+    g('f2NonSub').innerText = fmtEN(c.nonSub); g('f2SubL').innerText = fmtEN(c.subL); g('f2Jual').innerText = fmtEN(c.jual);
+    g('f2Tanpa').innerText = fmtEN(c.tanpa); g('f2Sub').innerText = fmtEN(c.subsidi); g('f2Dibayar').innerText = fmtEN(c.dibayar);
+    g('f2Cash').innerText = fmtEN(c.cash); g('f2Change').innerText = fmtEN(c.change);
+    g('f2Plat').innerText = g('inPlat').value.toUpperCase().replace(/\s+/g, ''); g('f2Odo').innerText = g('inOdo').value;
+    g('f2Footer').innerText = f2Footer(c) || g('setFooterText').value;
+}
+
+function buildTextFormat2(ctl) {
+    const { CMD_ALIGN_CENTER, CMD_ALIGN_LEFT, wrapBold, charWidth } = ctl;
+    const c = computeF2(), div = '-'.repeat(charWidth), g = id => document.getElementById(id);
+    const kv = (lbl, val, w) => lbl.padEnd(w, ' ') + ': ' + val + '\n';
+    let t = CMD_ALIGN_CENTER;
+    t += wrapBold(g('setF2Code').value, g('stCodeBold').checked) + '\n';
+    if (g('setShowNameText').checked) t += wrapBold(g('setF2Name').value, g('stNameBold').checked) + '\n';
+    t += wrapBold(g('setF2Addr').value.replace(/\s+$/, ''), g('stAddrBold').checked) + '\n';
+    const addrGap = parseInt(g('setAddrGap').value) || 0; if (addrGap > 0) t += '\n'.repeat(addrGap);
+    t += div + '\n' + CMD_ALIGN_LEFT;
+    t += padLine(`Shift: ${currentShift}`, `No. Trans: ${g('outTrans').innerText}`, charWidth) + '\n';
+    t += `Waktu: ${g('outWaktu').innerText}\n` + div + '\n';
+    t += kv('Pulau/Pompa', currentPompa, 12) + kv('Operator', g('inOperator').value || '---', 12) + kv('Jenis BBM', c.produk, 12) + kv('Volume', c.vol.toFixed(2) + ' liter', 12);
+    t += div + '\n';
+    if (c.hasSub) {
+        t += 'Informasi Harga BBM (Rp/Liter)\n';
+        t += kv('Harga Non Subsidi', fmtEN(c.nonSub), 18) + kv('Subsidi Pemerintah', fmtEN(c.subL), 18) + kv('Harga Jual', fmtEN(c.jual), 18);
+        t += div + '\n';
+    }
+    t += 'Total Penjualan (Rp)\n';
+    if (c.hasSub) t += kv('Tanpa Subsidi', fmtEN(c.tanpa), 18) + kv('Subsidi Pemerintah', fmtEN(c.subsidi), 18);
+    t += kv('Dibayar Konsumen', fmtEN(c.dibayar), 18) + div + '\n';
+    t += 'CASH\n' + fmtEN(c.cash).padStart(charWidth, ' ') + '\n';
+    t += 'CHANGE\n' + fmtEN(c.change).padStart(charWidth, ' ') + '\n' + div + '\n';
+    t += kv('No. Plat', g('inPlat').value.toUpperCase().replace(/\s+/g, ''), 10) + kv('Odometer', g('inOdo').value, 10);
+    t += div + '\n' + CMD_ALIGN_CENTER + wrapBold(f2Footer(c) || g('setFooterText').value, g('stFooterBold').checked) + '\n\n';
+    return t;
 }
 
 function saveSettingsToCloud() {
@@ -607,10 +809,11 @@ function saveSettingsToCloud() {
         payload: {
             spbuName: document.getElementById('setSpbuName').value, spbuCode: document.getElementById('setSpbuCode').value,
             spbuAddress: document.getElementById('setSpbuAddress').value, footerText: document.getElementById('setFooterText').value,
-            operators: JSON.stringify(operatorList), prices: JSON.stringify(bbmPrices), logo: base64Logo,
+            operators: JSON.stringify(operatorList), prices: JSON.stringify(Object.assign({}, bbmPrices, { __f2: collectF2Settings() })), logo: base64Logo,
             logoSize: document.getElementById('setLogo').value, fontSize: document.getElementById('setFont').value,
             space_padTop: document.getElementById('setPadTop').value, space_padBottom: document.getElementById('setPadBottom').value, 
             space_logoGap: document.getElementById('setLogoGap').value, space_addrGap: document.getElementById('setAddrGap').value,
+            charWidth: document.getElementById('setCharWidth').value, showNameText: document.getElementById('setShowNameText').checked,
             style_nameSize: document.getElementById('stNameSize').value, style_nameBold: document.getElementById('stNameBold').checked,
             style_codeSize: document.getElementById('stCodeSize').value, style_codeBold: document.getElementById('stCodeBold').checked,
             style_addrSize: document.getElementById('stAddrSize').value, style_addrBold: document.getElementById('stAddrBold').checked,
@@ -624,15 +827,17 @@ function saveSettingsToCloud() {
     });
 }
 
-// Helper perataan teks spasi mentok Kiri - Kanan (Bawaan 58mm adalah 32 karakter)
-function padLine(leftText, rightText, maxChar = 32) {
+// Helper perataan teks spasi mentok Kiri - Kanan (lebar kolom mengikuti setting setCharWidth)
+function padLine(leftText, rightText, maxChar) {
+    if (!maxChar) maxChar = parseInt(document.getElementById('setCharWidth')?.value) || 32;
+    leftText = String(leftText); rightText = String(rightText);
     let spaceCount = maxChar - leftText.length - rightText.length;
     if (spaceCount < 1) spaceCount = 1; 
     return leftText + " ".repeat(spaceCount) + rightText;
 }
 
 // Convert Logo ke ESC/POS Bita. Disinkronkan persis dengan lebar slider setLogo
-async function getLogoESCBytes(base64Str, targetWidthDots) {
+async function getLogoESCBytes(base64Str, targetWidthDots, paperWidthDots = 384) {
     if (!base64Str || base64Str === "") return new Uint8Array(0);
     return new Promise((resolve) => {
         const img = new Image();
@@ -640,14 +845,26 @@ async function getLogoESCBytes(base64Str, targetWidthDots) {
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             
-            // Force Width berdasar setting dari UI, dipaskan ke kelipatan 8
-            let width = Math.floor(targetWidthDots / 8) * 8; 
-            if(width < 24) width = 24; // Limit minimal
-            let height = Math.round(img.height * (width / img.width));
-            
+            // Lebar logo itu sendiri berdasar setting dari UI, dipaskan ke kelipatan 8
+            let logoWidth = Math.floor(targetWidthDots / 8) * 8;
+            if (logoWidth < 24) logoWidth = 24; // Limit minimal
+            const logoHeight = Math.round(img.height * (logoWidth / img.width));
+
+            // === FIX POSISI LOGO SELALU DI TENGAH ===
+            // Sebagian printer/aplikasi cetak Bluetooth di HP TIDAK menghormati perintah rata-tengah
+            // (ESC a) untuk gambar raster (GS v 0) — hanya berlaku untuk teks — sehingga logo tercetak
+            // condong/mepet kiri. Solusinya: kanvas dibuat SELEBAR PENUH KERTAS (paperWidthDots, default
+            // 384 dot = 58mm), lalu gambar logo digambar tepat di tengah kanvas tsb (padding putih kiri-kanan
+            // sama besar). Seluruh kanvas inilah yang dikirim sebagai satu gambar raster ke printer, sehingga
+            // posisi tengah logo terjamin di level data/byte, konsisten di printer maupun HP apa pun.
+            let width = Math.floor(paperWidthDots / 8) * 8;
+            if (width < logoWidth) width = logoWidth; // jaga-jaga jika logo diset lebih lebar dari kertas
+            const height = logoHeight;
+            const offsetX = Math.floor((width - logoWidth) / 2);
+
             canvas.width = width; canvas.height = height;
             ctx.fillStyle = 'white'; ctx.fillRect(0, 0, width, height);
-            ctx.drawImage(img, 0, 0, width, height);
+            ctx.drawImage(img, offsetX, 0, logoWidth, height);
             
             const pixels = ctx.getImageData(0, 0, width, height).data;
             const xL = Math.floor(width / 8) % 256; const xH = Math.floor(Math.floor(width / 8) / 256);
@@ -672,10 +889,28 @@ async function getLogoESCBytes(base64Str, targetWidthDots) {
     });
 }
 
+// Menunggu proses cetak benar-benar selesai sebelum menjalankan callback (mis. mengosongkan form).
+// PENTING: sebelumnya form langsung dikosongkan + updatePreview() dipanggil ulang tepat setelah window.print(),
+// padahal di banyak browser/aplikasi cetak Android, window.print() tidak blocking -> field & tampilan struk
+// (Total/Cash) sempat ter-reset ke 0 SEBELUM halaman selesai di-render/dicetak. Ini yang menyebabkan
+// "Total: Rp 0" muncul di hasil cetak meski datanya sudah benar tersimpan di Google Sheet.
+function triggerPrint(callback) {
+    let done = false;
+    const finish = () => { if (!done) { done = true; window.onafterprint = null; callback(); } };
+    window.onafterprint = finish;
+    window.print();
+    setTimeout(finish, 1200); // fallback jika event afterprint tidak terpicu (umum di WebView Android)
+}
+
 async function processTransaction() {
+    const volumeInput = document.getElementById('inVolume').value;
+    if(!volumeInput || volumeInput <= 0) {
+        alert("Mohon isi Volume (Liter) terlebih dahulu!");
+        return;
+    }
     const totalInput = document.getElementById('inTotal').value;
     if(!totalInput || totalInput <= 0) {
-        alert("Mohon isi Total Beli (Rp) terlebih dahulu!");
+        alert("Total Beli belum terhitung. Pastikan Harga BBM sudah diatur di menu Pengaturan.");
         return;
     }
 
@@ -683,8 +918,7 @@ async function processTransaction() {
     btn.disabled = true; btn.innerText = "Memproses...";
     
     if (!navigator.bluetooth) {
-        window.print();
-        executeSave(btn);
+        triggerPrint(() => executeSave(btn));
     } else {
         try {
             const device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['000018f0-0000-1000-8000-00805f9b34fb'] }], optionalServices: ['0000af30-0000-1000-8000-00805f9b34fb'] });
@@ -699,26 +933,35 @@ async function processTransaction() {
             
             const spbuNameStr = wrapBold(document.getElementById('setSpbuName').value, document.getElementById('stNameBold').checked);
             const spbuCodeStr = wrapBold(document.getElementById('setSpbuCode').value, document.getElementById('stCodeBold').checked);
-            const spbuAddrStr = wrapBold(document.getElementById('setSpbuAddress').value, document.getElementById('stAddrBold').checked);
+            const spbuAddrStr = wrapBold(document.getElementById('setSpbuAddress').value.replace(/\s+$/, ''), document.getElementById('stAddrBold').checked);
             const footerStr = wrapBold(document.getElementById('setFooterText').value, document.getElementById('stFooterBold').checked);
 
             const produk = document.getElementById('inProduk').value;
             const opName = document.getElementById('inOperator').value || "---";
+            const charWidth = parseInt(document.getElementById('setCharWidth').value) || 32;
+            const dividerLine = '-'.repeat(charWidth);
 
-            // Header - Nama SPBU dkk
+            // Header - Nama SPBU dkk (Nama SPBU dilewati jika toggle "Tampilkan Nama SPBU sebagai teks" dimatikan,
+            // agar tidak dobel dengan tulisan yang sudah ada di gambar logo)
             let textOutput = CMD_INIT + CMD_ALIGN_CENTER;
-            textOutput += `${spbuNameStr}\n${spbuCodeStr}\n${spbuAddrStr}\n`;
+            if (document.getElementById('inFormat').value === '2') {
+                textOutput = CMD_INIT + buildTextFormat2({ CMD_ALIGN_CENTER, CMD_ALIGN_LEFT, wrapBold, charWidth });
+            } else {
+            const headerLines = [];
+            if (document.getElementById('setShowNameText').checked) headerLines.push(spbuNameStr);
+            headerLines.push(spbuCodeStr, spbuAddrStr);
+            textOutput += headerLines.join('\n') + '\n';
             
-            // Jarak Alamat ke Bawah
+            // Jarak Alamat ke Bawah (dalam baris kosong)
             const addrGap = parseInt(document.getElementById('setAddrGap').value) || 0;
             if(addrGap > 0) textOutput += "\n".repeat(addrGap);
 
-            textOutput += `--------------------------------\n` + CMD_ALIGN_LEFT;
+            textOutput += `${dividerLine}\n` + CMD_ALIGN_LEFT;
             
             // Format Renggang Kanan-Kiri
-            textOutput += padLine(`Shift: ${currentShift}`, `No. Trans: ${document.getElementById('outTrans').innerText}`) + `\n`;
+            textOutput += padLine(`Shift: ${currentShift}`, `No. Trans: ${document.getElementById('outTrans').innerText}`, charWidth) + `\n`;
             textOutput += `Waktu : ${document.getElementById('outWaktu').innerText}\n`;
-            textOutput += `--------------------------------\n`;
+            textOutput += `${dividerLine}\n`;
             
             // Format Detail Transaksi Seragam
             const padItem = (lbl, val) => (lbl.padEnd(12, ' ')) + `: ${val}\n`;
@@ -729,22 +972,24 @@ async function processTransaction() {
             textOutput += padItem('Total Harga', `Rp ${formatNumber(totalInput)}`);
             textOutput += padItem('Operator', opName);
             
-            textOutput += `--------------------------------\n`;
+            textOutput += `${dividerLine}\n`;
             // Cash Mentok Kanan
-            textOutput += padLine('CASH', formatNumber(totalInput)) + `\n`;
-            textOutput += `--------------------------------\n`;
+            textOutput += padLine('CASH', formatNumber(totalInput), charWidth) + `\n`;
+            textOutput += `${dividerLine}\n`;
             
             textOutput += padItem('No. Plat', document.getElementById('inPlat').value.toUpperCase());
             textOutput += padItem('Odo Meter', document.getElementById('inOdo').value);
             
-            textOutput += `--------------------------------\n` + CMD_ALIGN_CENTER;
+            textOutput += `${dividerLine}\n` + CMD_ALIGN_CENTER;
             textOutput += `${footerStr}\n\n`;
             
+            }
             // Padding Pemotong Kertas
             textOutput += "\n".repeat(Math.max(2, Math.floor(document.getElementById('setPadBottom').value / 15)));
 
-            // Fetch setting ukuran logo untuk dicetak
-            const printerLogoSize = parseInt(document.getElementById('setLogo').value) || 150;
+            // Fetch setting ukuran logo (%) lalu konversi ke dot printer (384 dot = lebar penuh kertas 58mm)
+            const printerLogoPct = parseInt(document.getElementById('setLogo').value) || 60;
+            const printerLogoSize = Math.round(384 * printerLogoPct / 100);
             const logoBytes = await getLogoESCBytes(base64Logo, printerLogoSize);
             
             const textBytes = encoder.encode(textOutput);
@@ -758,8 +1003,7 @@ async function processTransaction() {
             executeSave(btn);
         } catch (error) { 
             console.error('Bluetooth error:', error); 
-            window.print(); 
-            executeSave(btn); 
+            triggerPrint(() => executeSave(btn));
         }
     }
 }
@@ -787,7 +1031,7 @@ function executeSave(btnRef) {
                 
                 // BERSIHKAN FORM AGAR BUG "CASH 0" TIDAK TERULANG
                 document.getElementById('inTotal').value = '';
-                document.getElementById('inVolume').value = '';
+                document.getElementById('inVolume').value = ''; document.getElementById('inCash').value = '';
             }
             renderHistoryTable(); updatePreview();
         } else { alert('Gagal: ' + res.message); }
