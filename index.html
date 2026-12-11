@@ -283,11 +283,11 @@
                     <div class="input-group"><label>Kode SPBU</label><input type="text" id="setF2Code" value="14202126" oninput="updatePreview()"></div>
                     <div class="input-group"><label>Alamat & Telp (boleh 2 baris)</label><textarea id="setF2Addr" rows="2" oninput="updatePreview()">JL. SISINGAMANGARAJA NO.45
 Telp. 061-7366817</textarea></div>
-                    <label>Harga Non Subsidi per Liter (Rp) - Format 2 (isi sama dengan harga jual jika tidak bersubsidi)</label>
+                    <label>Harga Non Subsidi per Liter (Rp) - Format 2. Berlaku untuk semua BBM: selama diisi lebih besar dari harga jual, blok subsidi &amp; pesan footer subsidi otomatis tercetak. Kosongkan jika tidak bersubsidi.</label>
                     <div class="row mb-4">
                         <div class="col"><label>Pertalite</label><input type="number" id="nsPertalite" value="15892" oninput="updatePreview()"></div>
-                        <div class="col"><label>Pertamax</label><input type="number" id="nsPertamax" value="12600" oninput="updatePreview()"></div>
-                        <div class="col"><label>Turbo</label><input type="number" id="nsTurbo" value="14400" oninput="updatePreview()"></div>
+                        <div class="col"><label>Pertamax</label><input type="number" id="nsPertamax" placeholder="Isi harga non subsidi" oninput="updatePreview()"></div>
+                        <div class="col"><label>Turbo</label><input type="number" id="nsTurbo" placeholder="Isi harga non subsidi" oninput="updatePreview()"></div>
                     </div>
 
                     <h2 class="section-title">Harga BBM (Rp)</h2>
