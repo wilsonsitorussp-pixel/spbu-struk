@@ -270,7 +270,7 @@
                     <div class="slider-group"><label>Jarak Atas Kertas (px): <span id="padTopVal">10</span></label><input type="range" id="setPadTop" min="0" max="100" value="10" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Jarak Bawah Kertas (px): <span id="padBottomVal">15</span></label><input type="range" id="setPadBottom" min="0" max="200" value="15" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Jarak Logo ke Nama (px): <span id="logoGapVal">5</span></label><input type="range" id="setLogoGap" min="0" max="50" value="5" oninput="updatePreview()"></div>
-                    <div class="slider-group"><label>Lebar Kolom Kertas (karakter, untuk perataan kanan seperti No. Trans): <span id="charWidthVal">32</span></label><input type="range" id="setCharWidth" min="24" max="48" value="32" step="1" oninput="updatePreview()"></div>
+                    <div class="slider-group"><label>Lebar Kolom Kertas (hanya untuk preview; cetak Bluetooth otomatis mengikuti Lebar Cetak Printer): <span id="charWidthVal">32</span></label><input type="range" id="setCharWidth" min="24" max="48" value="32" step="1" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Lebar Cetak Printer (dot) - panjang garis pemisah &amp; logo, tersimpan di perangkat ini: <span id="dotWidthVal">384</span></label><input type="range" id="setDotWidth" min="320" max="576" value="384" step="8" oninput="saveLocalPrefs()"></div>
 
                     <h2 class="section-title mt-4">Manajemen Umum</h2>
@@ -944,7 +944,9 @@ async function printReceipt(onDone) {
             const char = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
             
             const encoder = new TextEncoder();
-            const CMD_INIT = '\x1B\x40'; const CMD_ALIGN_CENTER = '\x1B\x61\x01'; const CMD_ALIGN_LEFT = '\x1B\x61\x00';
+            // Reset printer lalu KUNCI font A 12x24 dot (ESC M 0 + ESC ! 0): hasilnya selalu tepat dotWidth/12 karakter per baris
+            // (384 dot = 32 karakter), tidak bergantung font bawaan printer. Ini yang membuat posisi kiri-kanan pasti pas.
+            const CMD_INIT = '\x1B\x40\x1B\x4D\x00\x1B\x21\x00'; const CMD_ALIGN_CENTER = '\x1B\x61\x01'; const CMD_ALIGN_LEFT = '\x1B\x61\x00';
             const CMD_BOLD_ON = '\x1B\x45\x01'; const CMD_BOLD_OFF = '\x1B\x45\x00';
             const wrapBold = (text, isBold) => isBold ? (CMD_BOLD_ON + text + CMD_BOLD_OFF) : text;
             
@@ -955,7 +957,7 @@ async function printReceipt(onDone) {
 
             const produk = document.getElementById('inProduk').value;
             const opName = document.getElementById('inOperator').value || "---";
-            const charWidth = parseInt(document.getElementById('setCharWidth').value) || 32;
+            const charWidth = Math.floor(getDotWidth() / 12); // karakter per baris untuk font A 12 dot (384 dot = 32 karakter)
             const dividerLine = '\uE000'; // penanda garis pemisah raster (dicetak sebagai gambar selebar penuh kertas)
 
             // Header - Nama SPBU dkk (Nama SPBU dilewati jika toggle "Tampilkan Nama SPBU sebagai teks" dimatikan,
