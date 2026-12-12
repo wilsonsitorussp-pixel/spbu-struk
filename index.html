@@ -1059,30 +1059,29 @@ function getDividerBytes(dotWidth) {
 // Baris "kiri ... kanan" (Shift ... No. Trans) digambar sebagai raster selebar penuh area cetak:
 // teks kiri mulai dari tepi kiri, teks kanan berakhir tepat di tepi kanan, berapa pun lebar karakter printer.
 function renderSplitLineBytes(left, right, dotWidth, charWidth) {
-    const cv = document.createElement('canvas'), h = 30;
+    const cv = document.createElement('canvas'), h = 32;
     cv.width = dotWidth; cv.height = h;
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, dotWidth, h);
     ctx.fillStyle = '#000'; ctx.textBaseline = 'middle';
-    // ukuran huruf = font printer standar 32 karakter/baris (dotWidth/32), tetap, tidak ikut pengaturan kolom.
-    // Jika teks kiri + kanan + jarak minimal (6 karakter) tidak muat, huruf otomatis diperkecil agar tidak berdempetan.
+    // Huruf font printer itu TINGGI & ramping (12 x 24 dot). Maka huruf digambar setinggi 30px lalu dipipihkan
+    // secara horizontal (skala-x) agar lebar tiap karakter = dotWidth/32, persis seperti teks printer lainnya.
     const cw = dotWidth / 32;
-    ctx.font = '20px monospace';
-    const adv = ctx.measureText('M').width || 12;
-    let size = 20 * cw / adv;
+    ctx.font = 'bold 30px monospace';
+    const adv = ctx.measureText('M').width || 18;
+    let sx = cw / adv;
     const gapMin = 6 * cw;
-    for (; size > 10; size -= 0.5) {
-        ctx.font = size.toFixed(1) + 'px monospace';
-        if (ctx.measureText(left).width + ctx.measureText(right).width + gapMin <= dotWidth) break;
-    }
-    ctx.font = size.toFixed(1) + 'px monospace';
+    const wL = ctx.measureText(left).width, wR = ctx.measureText(right).width;
+    if ((wL + wR) * sx + gapMin > dotWidth) sx = (dotWidth - gapMin) / (wL + wR); // hanya dipipihkan, tinggi huruf tetap
+    ctx.setTransform(sx, 0, 0, 1, 0, 0);
     ctx.textAlign = 'left';  ctx.fillText(left, 0, h / 2 + 1);
-    ctx.textAlign = 'right'; ctx.fillText(right, dotWidth, h / 2 + 1);
+    ctx.textAlign = 'right'; ctx.fillText(right, dotWidth / sx, h / 2 + 1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     const px = ctx.getImageData(0, 0, dotWidth, h).data, bpr = dotWidth / 8;
     const data = [0x1D, 0x76, 0x30, 0x00, bpr % 256, Math.floor(bpr / 256), h % 256, Math.floor(h / 256)];
     for (let y = 0; y < h; y++) for (let bx = 0; bx < bpr; bx++) {
         let b = 0;
-        for (let bit = 0; bit < 8; bit++) { const i = (y * dotWidth + bx * 8 + bit) * 4; if ((0.299 * px[i] + 0.587 * px[i+1] + 0.114 * px[i+2]) < 170) b |= (1 << (7 - bit)); }
+        for (let bit = 0; bit < 8; bit++) { const k = (y * dotWidth + bx * 8 + bit) * 4; if ((0.299 * px[k] + 0.587 * px[k+1] + 0.114 * px[k+2]) < 170) b |= (1 << (7 - bit)); }
         data.push(b);
     }
     return data;
