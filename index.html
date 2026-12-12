@@ -145,6 +145,10 @@
                             <button type="button" class="btn btn-secondary" style="white-space:nowrap;" onclick="randomizeSeconds()" title="Acak detik agar waktu terlihat wajar (tidak selalu :00)">🎲 :<span id="secondsVal">00</span></button>
                         </div>
                     </div>
+                    <div class="row" style="align-items:center; margin-top:8px; gap:6px;">
+                        <label style="flex:1; font-size:12px;">Rentang acak: <input type="time" id="rndFrom" value="06:00" onchange="saveLocalPrefs()" style="width:auto"> s/d <input type="time" id="rndTo" value="22:00" onchange="saveLocalPrefs()" style="width:auto"></label>
+                        <button type="button" class="btn btn-secondary" style="white-space:nowrap;" onclick="randomizeTime()" title="Acak jam, menit, dan detik dalam rentang">🎲 Acak Jam</button>
+                    </div>
                     <button class="btn btn-secondary w-100 mt-2" onclick="generateRandomID()" id="btnAcak">Acak Nomor Transaksi Baru</button>
 
                     <h2 class="section-title mt-4">Shift & Pompa</h2>
@@ -267,6 +271,7 @@
                     <div class="slider-group"><label>Jarak Bawah Kertas (px): <span id="padBottomVal">15</span></label><input type="range" id="setPadBottom" min="0" max="200" value="15" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Jarak Logo ke Nama (px): <span id="logoGapVal">5</span></label><input type="range" id="setLogoGap" min="0" max="50" value="5" oninput="updatePreview()"></div>
                     <div class="slider-group"><label>Lebar Kolom Kertas (karakter, untuk perataan kanan seperti No. Trans): <span id="charWidthVal">32</span></label><input type="range" id="setCharWidth" min="24" max="48" value="32" step="1" oninput="updatePreview()"></div>
+                    <div class="slider-group"><label>Lebar Cetak Printer (dot) - panjang garis pemisah &amp; logo, tersimpan di perangkat ini: <span id="dotWidthVal">384</span></label><input type="range" id="setDotWidth" min="320" max="576" value="384" step="8" oninput="saveLocalPrefs()"></div>
 
                     <h2 class="section-title mt-4">Manajemen Umum</h2>
                     <label>Ukuran Font Detail Struk (Basic): <span id="fontVal">12</span>px</label>
@@ -543,7 +548,7 @@ function renderHistoryTable() {
         tr.innerHTML = `
             <td>${row[0]}</td><td><strong>${row[1]}</strong></td><td>${row[4]}</td>
             <td>Rp ${formatNumber(row[7])}</td><td><span class="badge ${statClass}">${statText}</span></td>
-            <td><button class="action-links" onclick="editTransaction('${row[1]}')">Edit</button> | <button class="action-links del" onclick="deleteTransaction('${row[1]}')">Hapus</button></td>
+            <td><button class="action-links" onclick="reprintTransaction('${row[1]}')">Cetak Ulang</button> | <button class="action-links" onclick="editTransaction('${row[1]}')">Edit</button> | <button class="action-links del" onclick="deleteTransaction('${row[1]}')">Hapus</button></td>
         `;
         tbody.appendChild(tr);
     });
@@ -553,6 +558,20 @@ function editTransaction(noTrans) {
     const row = fullHistoryData.find(r => String(r[1]) === String(noTrans));
     if(!row) return;
     editModeTransId = noTrans;
+    fillFormFromRow(row);
+    const meta = getTransMeta(noTrans);
+    if (meta.format) document.getElementById('inFormat').value = meta.format;
+    if (meta.cash !== undefined) document.getElementById('inCash').value = meta.cash;
+    updatePreview();
+    document.getElementById('editAlert').classList.remove('d-none');
+    document.getElementById('btnBatalEdit').classList.remove('d-none');
+    document.getElementById('btnAcak').disabled = true;
+    document.getElementById('btnProses').innerText = "💾 Cetak Revisi & Update Sheet";
+    document.getElementById('btnProses').classList.replace('btn-primary', 'btn-warning');
+    switchTab('tab-input', document.querySelectorAll('.nav-btn')[0]);
+}
+
+function fillFormFromRow(row) {
     try {
         const p = row[0].split(/[\s/:]/);
         document.getElementById('inWaktu').value = `${p[2]}-${p[1]}-${p[0]}T${p[3]}:${p[4]}`;
@@ -564,12 +583,6 @@ function editTransaction(noTrans) {
     document.getElementById('inVolume').value = row[6]; document.getElementById('inOperator').value = row[8];
     document.getElementById('inPlat').value = row[9]; document.getElementById('inOdo').value = row[10];
     calculateTotal();
-    document.getElementById('editAlert').classList.remove('d-none');
-    document.getElementById('btnBatalEdit').classList.remove('d-none');
-    document.getElementById('btnAcak').disabled = true;
-    document.getElementById('btnProses').innerText = "💾 Cetak Revisi & Update Sheet";
-    document.getElementById('btnProses').classList.replace('btn-primary', 'btn-warning');
-    switchTab('tab-input', document.querySelectorAll('.nav-btn')[0]);
 }
 
 function cancelEdit() {
@@ -775,7 +788,7 @@ function renderFormat2Preview() {
 
 function buildTextFormat2(ctl) {
     const { CMD_ALIGN_CENTER, CMD_ALIGN_LEFT, wrapBold, charWidth } = ctl;
-    const c = computeF2(), div = '-'.repeat(charWidth), g = id => document.getElementById(id);
+    const c = computeF2(), div = '\uE000', g = id => document.getElementById(id);
     const kv = (lbl, val, w) => lbl.padEnd(w, ' ') + ': ' + val + '\n';
     let t = CMD_ALIGN_CENTER;
     t += wrapBold(g('setF2Code').value, g('stCodeBold').checked) + '\n';
@@ -917,8 +930,15 @@ async function processTransaction() {
     const btn = document.getElementById('btnProses');
     btn.disabled = true; btn.innerText = "Memproses...";
     
+    await printReceipt(() => executeSave(btn));
+}
+
+// Mencetak struk dari isi form saat ini (Bluetooth ESC/POS, atau dialog cetak browser sebagai cadangan).
+// onDone dipanggil setelah selesai mencetak.
+async function printReceipt(onDone) {
+    const totalInput = document.getElementById('inTotal').value;
     if (!navigator.bluetooth) {
-        triggerPrint(() => executeSave(btn));
+        triggerPrint(onDone);
     } else {
         try {
             const device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['000018f0-0000-1000-8000-00805f9b34fb'] }], optionalServices: ['0000af30-0000-1000-8000-00805f9b34fb'] });
@@ -939,7 +959,7 @@ async function processTransaction() {
             const produk = document.getElementById('inProduk').value;
             const opName = document.getElementById('inOperator').value || "---";
             const charWidth = parseInt(document.getElementById('setCharWidth').value) || 32;
-            const dividerLine = '-'.repeat(charWidth);
+            const dividerLine = '\uE000'; // penanda garis pemisah raster (dicetak sebagai gambar selebar penuh kertas)
 
             // Header - Nama SPBU dkk (Nama SPBU dilewati jika toggle "Tampilkan Nama SPBU sebagai teks" dimatikan,
             // agar tidak dobel dengan tulisan yang sudah ada di gambar logo)
@@ -988,24 +1008,119 @@ async function processTransaction() {
             textOutput += "\n".repeat(Math.max(2, Math.floor(document.getElementById('setPadBottom').value / 15)));
 
             // Fetch setting ukuran logo (%) lalu konversi ke dot printer (384 dot = lebar penuh kertas 58mm)
+            const dotWidth = getDotWidth();
             const printerLogoPct = parseInt(document.getElementById('setLogo').value) || 60;
-            const printerLogoSize = Math.round(384 * printerLogoPct / 100);
-            const logoBytes = await getLogoESCBytes(base64Logo, printerLogoSize);
-            
-            const textBytes = encoder.encode(textOutput);
-            const finalBytes = new Uint8Array(logoBytes.length + textBytes.length);
-            finalBytes.set(logoBytes, 0); finalBytes.set(textBytes, logoBytes.length);
+            const printerLogoSize = Math.round(dotWidth * printerLogoPct / 100);
+            const logoBytes = await getLogoESCBytes(base64Logo, printerLogoSize, dotWidth);
+
+            // Rakit data: logo + teks, dengan garis pemisah raster di setiap penanda \uE000
+            const divBytes = new Uint8Array(getDividerBytes(dotWidth));
+            const chunks = [logoBytes];
+            textOutput.split(/\uE000\n?/).forEach((seg, i) => { if (i > 0) chunks.push(divBytes); chunks.push(encoder.encode(seg)); });
+            const finalBytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+            let off = 0; chunks.forEach(c => { finalBytes.set(c, off); off += c.length; });
             
             for (let i = 0; i < finalBytes.length; i += 100) { 
                 await char.writeValue(finalBytes.slice(i, i + 100)); 
                 await new Promise(r => setTimeout(r, 20)); 
             }
-            executeSave(btn);
+            onDone();
         } catch (error) { 
             console.error('Bluetooth error:', error); 
-            triggerPrint(() => executeSave(btn));
+            triggerPrint(onDone);
         }
     }
+}
+
+// ================= GARIS PEMISAH RASTER =================
+// Garis dari karakter '-' tidak pernah pas ujung ke ujung (bergantung font & jumlah karakter printer).
+// Solusi: garis digambar sebagai gambar raster selebar penuh area cetak (dot), jadi selalu penuh kiri-kanan.
+function getDotWidth() {
+    const v = parseInt(document.getElementById('setDotWidth').value) || 384;
+    return Math.max(256, Math.floor(v / 8) * 8);
+}
+function getDividerBytes(dotWidth) {
+    const bpr = dotWidth / 8, h = 8;
+    const data = [0x1D, 0x76, 0x30, 0x00, bpr % 256, Math.floor(bpr / 256), h % 256, Math.floor(h / 256)];
+    for (let y = 0; y < h; y++) {
+        const on = (y === 3 || y === 4);   // garis tebal 2 dot di tengah, sisanya jarak atas-bawah
+        for (let bx = 0; bx < bpr; bx++) {
+            let b = 0;
+            if (on) for (let bit = 0; bit < 8; bit++) { const x = bx * 8 + bit; if (((x + 3) % 8) < 5) b |= (1 << (7 - bit)); } // dash 5 dot, jeda 3 dot; dot pertama & terakhir selalu menyala
+            data.push(b);
+        }
+    }
+    return data;
+}
+
+// ================= PENGATURAN LOKAL (per perangkat, tidak menyentuh data Google Sheet) =================
+function saveLocalPrefs() {
+    document.getElementById('dotWidthVal').innerText = document.getElementById('setDotWidth').value;
+    try { localStorage.setItem('spbu_local_prefs', JSON.stringify({
+        dot: document.getElementById('setDotWidth').value,
+        rndFrom: document.getElementById('rndFrom').value, rndTo: document.getElementById('rndTo').value })); } catch (e) {}
+}
+function loadLocalPrefs() {
+    try {
+        const p = JSON.parse(localStorage.getItem('spbu_local_prefs') || '{}');
+        if (p.dot) document.getElementById('setDotWidth').value = p.dot;
+        if (p.rndFrom) document.getElementById('rndFrom').value = p.rndFrom;
+        if (p.rndTo) document.getElementById('rndTo').value = p.rndTo;
+    } catch (e) {}
+    document.getElementById('dotWidthVal').innerText = document.getElementById('setDotWidth').value;
+}
+function saveTransMeta(noTrans) {
+    try {
+        const m = JSON.parse(localStorage.getItem('spbu_trans_meta') || '{}'), c = computeF2();
+        m[noTrans] = { format: document.getElementById('inFormat').value, cash: c.cash, ns: c.nonSub };
+        const keys = Object.keys(m); if (keys.length > 1000) delete m[keys[0]];
+        localStorage.setItem('spbu_trans_meta', JSON.stringify(m));
+    } catch (e) {}
+}
+function getTransMeta(noTrans) {
+    try { return JSON.parse(localStorage.getItem('spbu_trans_meta') || '{}')[noTrans] || {}; } catch (e) { return {}; }
+}
+
+// ================= ACAK JAM : MENIT : DETIK =================
+function randomizeTime() {
+    const toMin = v => { const [h, m] = (v || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+    let a = toMin(document.getElementById('rndFrom').value), b = toMin(document.getElementById('rndTo').value);
+    if (b < a) [a, b] = [b, a];
+    const mins = a + Math.floor(Math.random() * (b - a + 1));
+    const cur = document.getElementById('inWaktu').value;
+    const date = cur ? cur.slice(0, 10) : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('inWaktu').value = `${date}T${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+    randomizeSeconds(); // acak detik + refresh preview
+}
+
+// ================= CETAK ULANG (tanpa mode edit, tanpa menyimpan ke Sheet) =================
+function snapshotForm() {
+    const g = id => document.getElementById(id);
+    return { waktu: g('inWaktu').value, sec: currentSeconds, trans: g('outTrans').innerText, shift: currentShift, pompa: currentPompa,
+        produk: g('inProduk').value, vol: g('inVolume').value, op: g('inOperator').value, plat: g('inPlat').value, odo: g('inOdo').value,
+        cash: g('inCash').value, fmt: g('inFormat').value, ns: [g('nsPertalite').value, g('nsPertamax').value, g('nsTurbo').value], prices: Object.assign({}, bbmPrices) };
+}
+function restoreForm(sn) {
+    const g = id => document.getElementById(id);
+    bbmPrices = sn.prices;
+    g('inWaktu').value = sn.waktu; currentSeconds = sn.sec; g('secondsVal').innerText = String(sn.sec).padStart(2, '0');
+    g('outTrans').innerText = sn.trans; g('inProduk').value = sn.produk; g('inVolume').value = sn.vol; g('inOperator').value = sn.op;
+    g('inPlat').value = sn.plat; g('inOdo').value = sn.odo; g('inCash').value = sn.cash; g('inFormat').value = sn.fmt;
+    g('nsPertalite').value = sn.ns[0]; g('nsPertamax').value = sn.ns[1]; g('nsTurbo').value = sn.ns[2];
+    setShift(sn.shift); setPompa(sn.pompa); calculateTotal();
+}
+function reprintTransaction(noTrans) {
+    const row = fullHistoryData.find(r => String(r[1]) === String(noTrans));
+    if (!row) return;
+    const sn = snapshotForm(), meta = getTransMeta(noTrans), g = id => document.getElementById(id);
+    const hargaLama = parseFloat(row[5]); if (hargaLama > 0) bbmPrices[row[4]] = hargaLama; // pakai harga saat transaksi dulu
+    fillFormFromRow(row);
+    if (meta.format) g('inFormat').value = meta.format;
+    g('inCash').value = meta.cash !== undefined ? meta.cash : '';
+    if (meta.ns !== undefined && NS_IDS[row[4]]) g(NS_IDS[row[4]]).value = meta.ns;
+    calculateTotal();
+    printReceipt(() => restoreForm(sn));
 }
 
 function executeSave(btnRef) {
@@ -1021,6 +1136,7 @@ function executeSave(btnRef) {
     fetch(APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: actionData, payload: payload }) })
     .then(res => res.json()).then(res => {
         if(res.status === 'success') {
+            saveTransMeta(payload.noTrans);
             if(editModeTransId) {
                 const rowIndex = fullHistoryData.findIndex(r => String(r[1]) === String(editModeTransId));
                 if(rowIndex > -1) fullHistoryData[rowIndex] = [payload.waktu, payload.noTrans, payload.shift, payload.pompa, payload.produk, payload.harga, payload.volume, payload.total, payload.operator, payload.plat, payload.odometer, "Direvisi"];
@@ -1039,6 +1155,7 @@ function executeSave(btnRef) {
         btnRef.disabled = false; btnRef.innerText = editModeTransId ? "💾 Cetak Revisi & Update Sheet" : "🖨️ Cetak & Simpan";
     });
 }
+loadLocalPrefs();
 </script>
 </body>
 </html>
