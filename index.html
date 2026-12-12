@@ -133,8 +133,8 @@
                     <h2 class="section-title">Format Struk</h2>
                     <div class="input-group">
                         <select id="inFormat" onchange="updatePreview()">
-                            <option value="1">Format 1 - Standar (Polonia)</option>
-                            <option value="2">Format 2 - Subsidi (Sisingamangaraja)</option>
+                            <option value="2" selected>Format 2 - Subsidi (Sisingamangaraja)</option>
+                            <option value="1">Format 1 - Lama (Polonia)</option>
                         </select>
                     </div>
                     <h2 class="section-title mt-4">Waktu & Transaksi</h2>
@@ -288,7 +288,7 @@
                     <div class="input-group"><label>Kode SPBU</label><input type="text" id="setF2Code" value="14202126" oninput="updatePreview()"></div>
                     <div class="input-group"><label>Alamat & Telp (boleh 2 baris)</label><textarea id="setF2Addr" rows="2" oninput="updatePreview()">JL. SISINGAMANGARAJA NO.45
 Telp. 061-7366817</textarea></div>
-                    <label>Harga Non Subsidi per Liter (Rp) - Format 2. Berlaku untuk semua BBM: selama diisi lebih besar dari harga jual, blok subsidi &amp; pesan footer subsidi otomatis tercetak. Jika dikosongkan, footer tetap tampil dengan subsidi Rp 0.</label>
+                    <label>Harga Non Subsidi per Liter (Rp) - Format 2. Berlaku untuk semua BBM: selama diisi lebih besar dari harga jual, blok subsidi &amp; pesan footer subsidi otomatis tercetak. Jika dikosongkan, semua blok tetap tercetak lengkap dengan subsidi Rp 0.</label>
                     <div class="row mb-4">
                         <div class="col"><label>Pertalite</label><input type="number" id="nsPertalite" value="15892" oninput="updatePreview()"></div>
                         <div class="col"><label>Pertamax</label><input type="number" id="nsPertamax" placeholder="Isi harga non subsidi" oninput="updatePreview()"></div>
@@ -560,7 +560,7 @@ function editTransaction(noTrans) {
     editModeTransId = noTrans;
     fillFormFromRow(row);
     const meta = getTransMeta(noTrans);
-    if (meta.format) document.getElementById('inFormat').value = meta.format;
+    document.getElementById('inFormat').value = '2';
     if (meta.cash !== undefined) document.getElementById('inCash').value = meta.cash;
     updatePreview();
     document.getElementById('editAlert').classList.remove('d-none');
@@ -752,7 +752,6 @@ function collectF2Settings() {
 }
 function applyF2Settings(f) {
     const g = id => document.getElementById(id);
-    if (f.format) g('inFormat').value = f.format;
     if (f.name !== undefined) g('setF2Name').value = f.name;
     if (f.code !== undefined) g('setF2Code').value = f.code;
     if (f.addr !== undefined) g('setF2Addr').value = f.addr;
@@ -771,14 +770,11 @@ function renderFormat2Preview() {
     g('f2Name').style.cssText = 'font-size:var(--spbu-name-size);font-weight:var(--spbu-name-weight)';
     g('f2Code').style.cssText = 'font-size:var(--spbu-code-size);font-weight:var(--spbu-code-weight)';
     g('f2Addr').style.cssText = 'font-size:var(--spbu-addr-size);font-weight:var(--spbu-addr-weight)';
-    g('f2Name').style.display = g('setShowNameText').checked ? '' : 'none';
     g('f2DividerAddr').style.marginTop = getComputedStyle(document.documentElement).getPropertyValue('--addr-gap');
     g('f2Shift').innerText = currentShift; g('f2Trans').innerText = g('outTrans').innerText; g('f2Waktu').innerText = g('outWaktu').innerText;
     g('f2Pompa').innerText = currentPompa;
     const sel = g('inOperator'); g('f2Operator').innerText = sel.options.length ? sel.value : '---';
     g('f2Produk').innerText = c.produk; g('f2Volume').innerText = c.vol.toFixed(2);
-    g('f2Subs1').style.display = c.hasSub ? '' : 'none';
-    g('f2RowTanpa').style.display = c.hasSub ? '' : 'none'; g('f2RowSub').style.display = c.hasSub ? '' : 'none';
     g('f2NonSub').innerText = fmtEN(c.nonSub); g('f2SubL').innerText = fmtEN(c.subL); g('f2Jual').innerText = fmtEN(c.jual);
     g('f2Tanpa').innerText = fmtEN(c.tanpa); g('f2Sub').innerText = fmtEN(c.subsidi); g('f2Dibayar').innerText = fmtEN(c.dibayar);
     g('f2Cash').innerText = fmtEN(c.cash); g('f2Change').innerText = fmtEN(c.change);
@@ -792,7 +788,7 @@ function buildTextFormat2(ctl) {
     const kv = (lbl, val, w) => lbl.padEnd(w, ' ') + ': ' + val + '\n';
     let t = CMD_ALIGN_CENTER;
     t += wrapBold(g('setF2Code').value, g('stCodeBold').checked) + '\n';
-    if (g('setShowNameText').checked) t += wrapBold(g('setF2Name').value, g('stNameBold').checked) + '\n';
+    t += wrapBold(g('setF2Name').value, g('stNameBold').checked) + '\n';
     t += wrapBold(g('setF2Addr').value.replace(/\s+$/, ''), g('stAddrBold').checked) + '\n';
     const addrGap = parseInt(g('setAddrGap').value) || 0; if (addrGap > 0) t += '\n'.repeat(addrGap);
     t += div + '\n' + CMD_ALIGN_LEFT;
@@ -800,13 +796,11 @@ function buildTextFormat2(ctl) {
     t += `Waktu: ${g('outWaktu').innerText}\n` + div + '\n';
     t += kv('Pulau/Pompa', currentPompa, 12) + kv('Operator', g('inOperator').value || '---', 12) + kv('Jenis BBM', c.produk, 12) + kv('Volume', c.vol.toFixed(2) + ' liter', 12);
     t += div + '\n';
-    if (c.hasSub) {
-        t += 'Informasi Harga BBM (Rp/Liter)\n';
-        t += kv('Harga Non Subsidi', fmtEN(c.nonSub), 18) + kv('Subsidi Pemerintah', fmtEN(c.subL), 18) + kv('Harga Jual', fmtEN(c.jual), 18);
-        t += div + '\n';
-    }
+    t += 'Informasi Harga BBM (Rp/Liter)\n';
+    t += kv('Harga Non Subsidi', fmtEN(c.nonSub), 18) + kv('Subsidi Pemerintah', fmtEN(c.subL), 18) + kv('Harga Jual', fmtEN(c.jual), 18);
+    t += div + '\n';
     t += 'Total Penjualan (Rp)\n';
-    if (c.hasSub) t += kv('Tanpa Subsidi', fmtEN(c.tanpa), 18) + kv('Subsidi Pemerintah', fmtEN(c.subsidi), 18);
+    t += kv('Tanpa Subsidi', fmtEN(c.tanpa), 18) + kv('Subsidi Pemerintah', fmtEN(c.subsidi), 18);
     t += kv('Dibayar Konsumen', fmtEN(c.dibayar), 18) + div + '\n';
     t += 'CASH\n' + fmtEN(c.cash).padStart(charWidth, ' ') + '\n';
     t += 'CHANGE\n' + fmtEN(c.change).padStart(charWidth, ' ') + '\n' + div + '\n';
@@ -1116,9 +1110,9 @@ function reprintTransaction(noTrans) {
     const sn = snapshotForm(), meta = getTransMeta(noTrans), g = id => document.getElementById(id);
     const hargaLama = parseFloat(row[5]); if (hargaLama > 0) bbmPrices[row[4]] = hargaLama; // pakai harga saat transaksi dulu
     fillFormFromRow(row);
-    if (meta.format) g('inFormat').value = meta.format;
+    g('inFormat').value = '2'; // transaksi lama selalu dicetak dengan struktur baru
     g('inCash').value = meta.cash !== undefined ? meta.cash : '';
-    if (meta.ns !== undefined && NS_IDS[row[4]]) g(NS_IDS[row[4]]).value = meta.ns;
+    if (meta.ns !== undefined && meta.ns > (bbmPrices[row[4]] || 0) && NS_IDS[row[4]]) g(NS_IDS[row[4]]).value = meta.ns; // jika tidak ada data subsidi lama, pakai harga non subsidi di Pengaturan
     calculateTotal();
     printReceipt(() => restoreForm(sn));
 }
