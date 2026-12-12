@@ -792,7 +792,8 @@ function buildTextFormat2(ctl) {
     t += wrapBold(g('setF2Addr').value.replace(/\s+$/, ''), g('stAddrBold').checked) + '\n';
     const addrGap = parseInt(g('setAddrGap').value) || 0; if (addrGap > 0) t += '\n'.repeat(addrGap);
     t += div + '\n' + CMD_ALIGN_LEFT;
-    t += '\uE001' + `Shift: ${currentShift}` + '\uE003' + `No. Trans: ${g('outTrans').innerText}` + '\uE002';
+    // Baris memakai font printer biasa (seragam), diratakan kanan oleh printer sehingga "No. Trans" selalu mentok kanan
+    t += '\x1B\x61\x02' + padLine(`Shift: ${currentShift}`, `No. Trans: ${g('outTrans').innerText}`, charWidth) + '\n' + CMD_ALIGN_LEFT;
     t += `Waktu: ${g('outWaktu').innerText}\n` + div + '\n';
     t += kv('Pulau/Pompa', currentPompa, 12) + kv('Operator', g('inOperator').value || '---', 12) + kv('Jenis BBM', c.produk, 12) + kv('Volume', c.vol.toFixed(2) + ' liter', 12);
     t += div + '\n';
@@ -975,7 +976,7 @@ async function printReceipt(onDone) {
             textOutput += `${dividerLine}\n` + CMD_ALIGN_LEFT;
             
             // Format Renggang Kanan-Kiri
-            textOutput += '\uE001' + `Shift: ${currentShift}` + '\uE003' + `No. Trans: ${document.getElementById('outTrans').innerText}` + '\uE002';
+            textOutput += '\x1B\x61\x02' + padLine(`Shift: ${currentShift}`, `No. Trans: ${document.getElementById('outTrans').innerText}`, charWidth) + `\n` + CMD_ALIGN_LEFT;
             textOutput += `Waktu : ${document.getElementById('outWaktu').innerText}\n`;
             textOutput += `${dividerLine}\n`;
             
