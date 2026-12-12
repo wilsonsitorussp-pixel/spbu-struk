@@ -802,8 +802,10 @@ function buildTextFormat2(ctl) {
     t += 'Total Penjualan (Rp)\n';
     t += kv('Tanpa Subsidi', fmtEN(c.tanpa), 18) + kv('Subsidi Pemerintah', fmtEN(c.subsidi), 18);
     t += kv('Dibayar Konsumen', fmtEN(c.dibayar), 18) + div + '\n';
-    t += 'CASH\n' + fmtEN(c.cash).padStart(charWidth, ' ') + '\n';
-    t += 'CHANGE\n' + fmtEN(c.change).padStart(charWidth, ' ') + '\n' + div + '\n';
+    // Nilai CASH & CHANGE memakai perintah rata-kanan printer (ESC a 2), bukan spasi, sehingga selalu mentok ujung kanan
+    const CMD_ALIGN_RIGHT = '\x1B\x61\x02';
+    t += 'CASH\n' + CMD_ALIGN_RIGHT + fmtEN(c.cash) + '\n' + CMD_ALIGN_LEFT;
+    t += 'CHANGE\n' + CMD_ALIGN_RIGHT + fmtEN(c.change) + '\n' + CMD_ALIGN_LEFT + div + '\n';
     t += kv('No. Plat', g('inPlat').value.toUpperCase().replace(/\s+/g, ''), 10) + kv('Odometer', g('inOdo').value, 10);
     t += div + '\n' + CMD_ALIGN_CENTER + wrapBold(f2Footer(c), g('stFooterBold').checked) + '\n\n';
     return t;
