@@ -283,7 +283,7 @@
                     <div class="input-group"><label>Kode SPBU</label><input type="text" id="setF2Code" value="14202126" oninput="updatePreview()"></div>
                     <div class="input-group"><label>Alamat & Telp (boleh 2 baris)</label><textarea id="setF2Addr" rows="2" oninput="updatePreview()">JL. SISINGAMANGARAJA NO.45
 Telp. 061-7366817</textarea></div>
-                    <label>Harga Non Subsidi per Liter (Rp) - Format 2. Berlaku untuk semua BBM: selama diisi lebih besar dari harga jual, blok subsidi &amp; pesan footer subsidi otomatis tercetak. Kosongkan jika tidak bersubsidi.</label>
+                    <label>Harga Non Subsidi per Liter (Rp) - Format 2. Berlaku untuk semua BBM: selama diisi lebih besar dari harga jual, blok subsidi &amp; pesan footer subsidi otomatis tercetak. Jika dikosongkan, footer tetap tampil dengan subsidi Rp 0.</label>
                     <div class="row mb-4">
                         <div class="col"><label>Pertalite</label><input type="number" id="nsPertalite" value="15892" oninput="updatePreview()"></div>
                         <div class="col"><label>Pertamax</label><input type="number" id="nsPertamax" placeholder="Isi harga non subsidi" oninput="updatePreview()"></div>
@@ -730,7 +730,7 @@ function computeF2() {
     return { produk, vol, jual, nonSub, subL: nonSub - jual, dibayar, tanpa, subsidi, cash, change: dibayar - cash, hasSub: nonSub > jual };
 }
 function f2Footer(c) {
-    return c.hasSub ? `Anda mendapat subsidi dari Pemerintah sebesar Rp ${fmtEN(c.subsidi)} (Perhitungan Subsidi Unaudited atau Estimasi). Gunakan BBM Subsidi secara bijak.` : '';
+    return `Anda mendapat subsidi dari Pemerintah sebesar Rp ${fmtEN(c.hasSub ? c.subsidi : 0)} (Perhitungan Subsidi Unaudited atau Estimasi). Gunakan BBM Subsidi secara bijak.`;
 }
 function collectF2Settings() {
     const g = id => document.getElementById(id);
@@ -770,7 +770,7 @@ function renderFormat2Preview() {
     g('f2Tanpa').innerText = fmtEN(c.tanpa); g('f2Sub').innerText = fmtEN(c.subsidi); g('f2Dibayar').innerText = fmtEN(c.dibayar);
     g('f2Cash').innerText = fmtEN(c.cash); g('f2Change').innerText = fmtEN(c.change);
     g('f2Plat').innerText = g('inPlat').value.toUpperCase().replace(/\s+/g, ''); g('f2Odo').innerText = g('inOdo').value;
-    g('f2Footer').innerText = f2Footer(c) || g('setFooterText').value;
+    g('f2Footer').innerText = f2Footer(c);
 }
 
 function buildTextFormat2(ctl) {
@@ -798,7 +798,7 @@ function buildTextFormat2(ctl) {
     t += 'CASH\n' + fmtEN(c.cash).padStart(charWidth, ' ') + '\n';
     t += 'CHANGE\n' + fmtEN(c.change).padStart(charWidth, ' ') + '\n' + div + '\n';
     t += kv('No. Plat', g('inPlat').value.toUpperCase().replace(/\s+/g, ''), 10) + kv('Odometer', g('inOdo').value, 10);
-    t += div + '\n' + CMD_ALIGN_CENTER + wrapBold(f2Footer(c) || g('setFooterText').value, g('stFooterBold').checked) + '\n\n';
+    t += div + '\n' + CMD_ALIGN_CENTER + wrapBold(f2Footer(c), g('stFooterBold').checked) + '\n\n';
     return t;
 }
 
