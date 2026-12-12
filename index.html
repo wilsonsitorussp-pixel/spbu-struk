@@ -579,7 +579,7 @@ function fillFormFromRow(row) {
         document.getElementById('secondsVal').innerText = String(currentSeconds).padStart(2, '0');
     } catch(e){}
     document.getElementById('outTrans').innerText = row[1];
-    setShift(row[2]); setPompa(row[3]); document.getElementById('inProduk').value = row[4];
+    setShift(parseInt(String(row[2]).replace(/\D/g, '')) || currentShift || 1); setPompa(row[3]); document.getElementById('inProduk').value = row[4];
     document.getElementById('inVolume').value = row[6]; document.getElementById('inOperator').value = row[8];
     document.getElementById('inPlat').value = row[9]; document.getElementById('inOdo').value = row[10];
     calculateTotal();
@@ -1064,11 +1064,18 @@ function renderSplitLineBytes(left, right, dotWidth, charWidth) {
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, dotWidth, h);
     ctx.fillStyle = '#000'; ctx.textBaseline = 'middle';
-    // ukuran huruf disamakan dengan lebar 1 karakter printer (dotWidth / jumlah karakter per baris)
-    const cw = dotWidth / (charWidth || 32);
+    // ukuran huruf = font printer standar 32 karakter/baris (dotWidth/32), tetap, tidak ikut pengaturan kolom.
+    // Jika teks kiri + kanan + jarak minimal (6 karakter) tidak muat, huruf otomatis diperkecil agar tidak berdempetan.
+    const cw = dotWidth / 32;
     ctx.font = '20px monospace';
     const adv = ctx.measureText('M').width || 12;
-    ctx.font = (20 * cw / adv).toFixed(1) + 'px monospace';
+    let size = 20 * cw / adv;
+    const gapMin = 6 * cw;
+    for (; size > 10; size -= 0.5) {
+        ctx.font = size.toFixed(1) + 'px monospace';
+        if (ctx.measureText(left).width + ctx.measureText(right).width + gapMin <= dotWidth) break;
+    }
+    ctx.font = size.toFixed(1) + 'px monospace';
     ctx.textAlign = 'left';  ctx.fillText(left, 0, h / 2 + 1);
     ctx.textAlign = 'right'; ctx.fillText(right, dotWidth, h / 2 + 1);
     const px = ctx.getImageData(0, 0, dotWidth, h).data, bpr = dotWidth / 8;
